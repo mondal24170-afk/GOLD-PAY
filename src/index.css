@@ -1,0 +1,190 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #0b0d14;
+  --color-obsidian-elevated: #121622;
+  --color-obsidian-card: #161b29;
+  --color-gold: #f5b942;
+  --color-gold-bright: #ffd372;
+  --color-electric: #38bdf8;
+  --color-crimson: #ef4444;
+}
+
+:root {
+  color-scheme: dark;
+  background-color: #0b0d14;
+  color: #f4f6fb;
+  font-family: var(--font-body);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: #0b0d14;
+  color: #f4f6fb;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 68% 42% at 50% -6%, rgba(245, 185, 66, 0.14), transparent 70%),
+    radial-gradient(ellipse 52% 38% at 92% 18%, rgba(56, 189, 248, 0.1), transparent 70%),
+    radial-gradient(ellipse 46% 36% at 6% 74%, rgba(239, 68, 68, 0.08), transparent 70%);
+  background-attachment: fixed;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.metallic-gold-text {
+  background: linear-gradient(135deg, #fff3cf 0%, #f5b942 42%, #d98e1e 74%, #fde19a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.metallic-silver-text {
+  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 65%, #94a3b8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.glass-3d-card {
+  background: linear-gradient(155deg, rgba(28, 34, 52, 0.84) 0%, rgba(16, 20, 31, 0.9) 55%, rgba(12, 15, 24, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 18px 36px -18px rgba(0, 0, 0, 0.78),
+    0 6px 16px -8px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.glass-3d-raised {
+  background: linear-gradient(160deg, rgba(35, 42, 64, 0.92) 0%, rgba(20, 24, 38, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.45),
+    0 10px 22px -10px rgba(0, 0, 0, 0.72);
+}
+
+.btn-gold-3d {
+  background: linear-gradient(180deg, #ffd778 0%, #f5b942 52%, #c98617 100%);
+  color: #161005;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -2px 0 rgba(133, 77, 14, 0.55),
+    0 8px 20px -6px rgba(245, 185, 66, 0.52),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.btn-gold-3d:hover {
+  filter: brightness(1.06);
+}
+
+.btn-gold-3d:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.btn-blue-3d {
+  background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 50%, #0284c7 100%);
+  color: #061420;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 0 rgba(7, 89, 133, 0.55),
+    0 8px 22px -6px rgba(56, 189, 248, 0.48),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.btn-blue-3d:hover {
+  filter: brightness(1.07);
+}
+
+.btn-blue-3d:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.btn-crimson-3d {
+  background: linear-gradient(180deg, #f87171 0%, #ef4444 55%, #b91c1c 100%);
+  color: #fff5f5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 rgba(127, 29, 29, 0.6),
+    0 8px 20px -6px rgba(239, 68, 68, 0.45);
+}
+
+.icon-socket-3d {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 6px 14px -6px rgba(0, 0, 0, 0.75);
+}
+
+.pb-safe {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@property --offer-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes offer-spin {
+  to {
+    --offer-angle: 360deg;
+  }
+}
+
+.offer-ring-spin {
+  background: conic-gradient(
+    from var(--offer-angle),
+    #ef4444 0deg,
+    #f5b942 85deg,
+    #e2e8f0 155deg,
+    #38bdf8 220deg,
+    #94a3b8 290deg,
+    #ef4444 360deg
+  );
+  animation: offer-spin 3.4s linear infinite;
+  box-shadow:
+    0 0 18px -2px rgba(245, 185, 66, 0.55),
+    0 0 16px -4px rgba(56, 189, 248, 0.5),
+    0 0 14px -4px rgba(239, 68, 68, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

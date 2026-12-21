@@ -1,0 +1,6 @@
+{
+  "name": "GoldPay 3D",
+  "description": "Mobile-first luxury 3D dark-mode rewards and earnings web app with metallic glassmorphic cards, live 6% return order math, daily tasks, and 3-level team rebates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
