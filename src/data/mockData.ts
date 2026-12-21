@@ -246,6 +246,7 @@ export const POLICY_COPY = {
 } as const;
 
 export const RECEIVER_UPI_ID = '6296093643@nyes';
+export const DEFAULT_RECEIVER_NAME = 'Rajesh Mondal';
 
 export const PAYMENT_METHODS: PaymentMethod[] = [
   {
@@ -322,19 +323,6 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
   },
 ];
 
-const RECEIVER_NAMES = [
-  'Nishat',
-  'Rahul Sharma',
-  'Amit Verma',
-  'Priya Das',
-  'Rohan Kulkarni',
-  'Sneha Nair',
-  'Vikram Singh',
-  'Ananya Iyer',
-  'Karan Malhotra',
-  'Neha Gupta',
-];
-
 export const generateOrderId = (): string => {
   let digits = '21';
   for (let i = 0; i < 17; i++) {
@@ -353,8 +341,7 @@ export const generateLedgerId = (prefix = 'PT'): string => {
   return `${prefix}${Date.now().toString().slice(-5)}${tail}`;
 };
 
-export const pickRandomReceiverName = (): string =>
-  RECEIVER_NAMES[Math.floor(Math.random() * RECEIVER_NAMES.length)];
+export const pickRandomReceiverName = (): string => DEFAULT_RECEIVER_NAME;
 
 export const formatCountdown = (totalSeconds: number): string => {
   const safe = Math.max(0, totalSeconds);

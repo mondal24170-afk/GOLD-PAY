@@ -44,10 +44,19 @@ export interface OrderHistoryItem {
   reward: number;
   finalAmount: number;
   timestamp: string;
-  status?: 'Completed' | 'System Check' | 'Locked';
+  status?:
+    | 'Completed'
+    | 'System Check'
+    | 'Locked'
+    | 'Pending'
+    | 'Processing'
+    | 'Approved'
+    | 'Payment Success'
+    | 'Failed';
   orderCode?: string;
   utr?: string;
   methodName?: string;
+  failureReason?: string;
 }
 
 export interface PointsLedgerEntry {
@@ -88,7 +97,7 @@ export interface PaymentSession {
   receiverAccount: string;
   upiId: string;
   step: 'wallet' | 'tasks';
-  progressStep: 'info' | 'check';
+  progressStep: 'info' | 'verifying' | 'success' | 'check';
   locked: boolean;
   submittedUtr?: string;
   screenshotName?: string;
@@ -184,6 +193,36 @@ export interface AppState {
   telegramBound: boolean;
   telegramHandle: string;
   lastUpdatedAt: string;
+}
+
+export interface AdminOrderRequest {
+  id: string;
+  orderCode: string;
+  userId: string;
+  userName: string;
+  userMobile: string;
+  tab: EarnTab;
+  level: LevelId;
+  amount: number;
+  reward: number;
+  finalAmount: number;
+  utr?: string;
+  methodName?: string;
+  timestamp: string;
+  status: 'Pending' | 'Processing' | 'Approved' | 'Failed';
+  failureReason?: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  userName: string;
+  userMobile: string;
+  message: string;
+  createdAt: string;
+  status: 'Open' | 'Replied' | 'Resolved';
+  adminReply?: string;
+  repliedAt?: string;
 }
 
 export interface ToastMessage {

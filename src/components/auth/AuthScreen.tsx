@@ -26,7 +26,7 @@ import { TiltCard3D } from '../TiltCard3D';
 
 interface AuthScreenProps {
   onRegistered: (account: RegisteredAccount) => void;
-  onLoggedIn: (account: RegisteredAccount) => void;
+  onLoggedIn: (account: RegisteredAccount, isAdmin?: boolean) => void;
 }
 
 type AuthTab = 'register' | 'login';
@@ -124,7 +124,7 @@ export function AuthScreen({ onRegistered, onLoggedIn }: AuthScreenProps) {
         setLoginError(result.error);
         return;
       }
-      onLoggedIn(result.account);
+      onLoggedIn(result.account, result.isAdmin);
     } finally {
       setLoginBusy(false);
     }

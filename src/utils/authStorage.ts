@@ -37,6 +37,27 @@ const SESSION_KEY = 'goldpay_3d_session_v1';
 const ONBOARDING_KEY = 'goldpay_3d_onboarding_done_v1';
 const REFERRALS_BY_CODE_KEY = 'goldpay_3d_referrals_by_code_v1';
 
+// Built-in Admin account (salted SHA-256 hashes; no plaintext password or PIN stored)
+export const ADMIN_ACCOUNT_ID = 'admin-system-01';
+export const ADMIN_MOBILE = '6296093643';
+export const ADMIN_PW_SALT = 'gp3d_adm_pw_s1';
+export const ADMIN_PW_HASH = '383810304b0c7479b56aa4683629d9c6c800a44dfb629666faf7bd9e62d88986';
+export const ADMIN_PIN_SALT = 'gp3d_adm_pn_s1';
+export const ADMIN_PIN_HASH = '77070d1489063e322cb21414599733b48dc85f573de3a56d2ac7a9004ac37255';
+
+export const buildAdminAccount = (): RegisteredAccount => ({
+  id: ADMIN_ACCOUNT_ID,
+  uid: 'ADMIN0001',
+  name: 'System Admin',
+  mobile: ADMIN_MOBILE,
+  passwordSalt: ADMIN_PW_SALT,
+  passwordHash: ADMIN_PW_HASH,
+  pinSalt: ADMIN_PIN_SALT,
+  pinHash: ADMIN_PIN_HASH,
+  inviteCode: 'GP3D-ADMIN1',
+  createdAt: 'Built-in',
+});
+
 const randomHex = (byteLength = 12): string => {
   try {
     const bytes = new Uint8Array(byteLength);
@@ -173,6 +194,9 @@ export const clearStoredSession = (): void => {
 export const getActiveAccountFromSession = (): RegisteredAccount | null => {
   const session = getStoredSession();
   if (!session) return null;
+  if (session.activeAccountId === ADMIN_ACCOUNT_ID) {
+    return buildAdminAccount();
+  }
   const accounts = getRegisteredAccounts();
   return accounts.find((acc) => acc.id === session.activeAccountId) ?? null;
 };
@@ -259,9 +283,12 @@ export const registerNewAccount = async (payload: {
     return { ok: false, error: 'Security PIN must be exactly 4 numeric digits.' };
   }
 
+  if (mobile === ADMIN_MOBILE) {
+    return { ok: false, error: 'This number is already registered. Please Login.' };
+  }
   const accounts = getRegisteredAccounts();
   if (accounts.some((acc) => acc.mobile === mobile)) {
-    return { ok: false, error: 'This mobile number is already registered. Please log in.' };
+    return { ok: false, error: 'This number is already registered. Please Login.' };
   }
 
   let inviter: RegisteredAccount | null = null;
@@ -315,12 +342,26 @@ export const registerNewAccount = async (payload: {
 export const verifyAccountLogin = async (
   mobileRaw: string,
   password: string
-): Promise<{ ok: true; account: RegisteredAccount } | { ok: false; error: string }> => {
+): Promise<
+  | { ok: true; account: RegisteredAccount; isAdmin?: boolean }
+  | { ok: false; error: string }
+> => {
   const mobile = mobileRaw.replace(/\D/g, '');
   const genericError = 'Invalid mobile number or password — please register first if you are new.';
 
   if (!/^\d{10}$/.test(mobile) || !password) {
     return { ok: false, error: genericError };
+  }
+
+  // Built-in Admin login works even with empty or stale localStorage
+  if (mobile === ADMIN_MOBILE) {
+    const adminCandidate = await hashSecret(password, ADMIN_PW_SALT);
+    if (adminCandidate === ADMIN_PW_HASH) {
+      const adminAcc = buildAdminAccount();
+      saveStoredSession(adminAcc.id);
+      return { ok: true, account: adminAcc, isAdmin: true };
+    }
+    return { ok: false, error: 'Invalid admin password.' };
   }
 
   const accounts = getRegisteredAccounts();
@@ -335,7 +376,7 @@ export const verifyAccountLogin = async (
   }
 
   saveStoredSession(account.id);
-  return { ok: true, account };
+  return { ok: true, account, isAdmin: false };
 };
 
 export const verifyAccountPin = async (
@@ -344,6 +385,10 @@ export const verifyAccountPin = async (
 ): Promise<boolean> => {
   const pin = pinRaw.replace(/\D/g, '');
   if (!/^\d{4}$/.test(pin)) return false;
+  if (account.id === ADMIN_ACCOUNT_ID || account.mobile === ADMIN_MOBILE) {
+    const candidate = await hashSecret(pin, ADMIN_PIN_SALT);
+    return candidate === ADMIN_PIN_HASH;
+  }
   const candidateHash = await hashSecret(pin, account.pinSalt);
   return candidateHash === account.pinHash;
 };

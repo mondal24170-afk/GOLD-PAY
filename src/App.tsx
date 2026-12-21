@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { Settings } from 'lucide-react';
+import { AdminPanelModal } from './components/admin/AdminPanelModal';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { OnboardingScreen } from './components/auth/OnboardingScreen';
 import { PinLockScreen } from './components/auth/PinLockScreen';
@@ -19,15 +20,16 @@ import { TaskScreen } from './components/screens/TaskScreen';
 import { ToastHost } from './components/ToastHost';
 import {
   ASSETS,
+  DEFAULT_RECEIVER_NAME,
   FIRST_TIME_OFFER_ORDER,
   generateMaskedAccount,
   generateOrderId,
-  pickRandomReceiverName,
   RECEIVER_UPI_ID,
 } from './data/mockData';
 import { isFirstTimeOfferEligible, useAppState } from './hooks/useAppState';
 import { EarnOrder, ModalId, PaymentMethod, PaymentSession, ScreenId } from './types';
 import {
+  ADMIN_ACCOUNT_ID,
   clearStoredSession,
   getActiveAccountFromSession,
   isOnboardingCompleted,
@@ -36,6 +38,7 @@ import {
   toActiveUserProfile,
   updateAccountPassword,
 } from './utils/authStorage';
+import { recordHiddenAdminLogin } from './utils/adminLedger';
 
 export default function App() {
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() => isOnboardingCompleted());
@@ -50,6 +53,8 @@ export default function App() {
   const [paymentSession, setPaymentSession] = useState<PaymentSession | null>(null);
   const [showPointsDetails, setShowPointsDetails] = useState(false);
   const [firstTimeOfferOpen, setFirstTimeOfferOpen] = useState(false);
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
+  const [adminAutoUnlocked, setAdminAutoUnlocked] = useState(false);
 
   const userProfile = useMemo(
     () => (activeAccount ? toActiveUserProfile(activeAccount) : undefined),
@@ -64,6 +69,10 @@ export default function App() {
     showToast,
     dismissToast,
     receiveOrder,
+    completeVerifiedOrder,
+    resetAccountState,
+    applyAdminOrderDecision,
+    syncExternalBalanceUpdate,
     refreshBalance,
     recordShareInvite,
     claimTask,
@@ -80,7 +89,7 @@ export default function App() {
     resetPasswordDemo,
     logout,
     loginBack,
-  } = useAppState();
+  } = useAppState(activeAccount?.id);
 
   const isSubViewOpen = Boolean(paymentSession) || showPointsDetails;
   const firstTimeEligible = isFirstTimeOfferEligible(state);
@@ -98,7 +107,7 @@ export default function App() {
       order,
       orderId: generateOrderId(),
       selectedMethod: null,
-      receiverName: pickRandomReceiverName(),
+      receiverName: DEFAULT_RECEIVER_NAME,
       receiverAccount: generateMaskedAccount(),
       upiId: RECEIVER_UPI_ID,
       step: 'wallet',
@@ -138,24 +147,44 @@ export default function App() {
     });
   };
 
-  const handleSubmitScreenshot = (utr: string, fileName: string) => {
-    if (!paymentSession) return;
+  const handleVerifyStart = (utr: string, fileName: string) => {
     setPaymentSession((prev) =>
       prev
         ? {
             ...prev,
-            progressStep: 'check',
-            submittedUtr: utr || undefined,
+            progressStep: 'verifying',
+            submittedUtr: utr,
             screenshotName: fileName,
           }
         : prev
     );
-    receiveOrder(paymentSession.order, {
-      status: 'System Check',
+  };
+
+  const handleVerifyComplete = (utr: string, fileName: string) => {
+    if (!paymentSession) return;
+    completeVerifiedOrder(paymentSession.order, {
       orderCode: paymentSession.orderId,
-      utr: utr || undefined,
+      utr,
       methodName: paymentSession.selectedMethod?.name,
+      receiverName: paymentSession.receiverName,
+      userMeta: activeAccount
+        ? {
+            userId: activeAccount.id,
+            userName: activeAccount.name,
+            userMobile: activeAccount.mobile,
+          }
+        : undefined,
     });
+    setPaymentSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            progressStep: 'success',
+            submittedUtr: utr,
+            screenshotName: fileName,
+          }
+        : prev
+    );
   };
 
   const handleLockApp = () => {
@@ -170,6 +199,8 @@ export default function App() {
     clearStoredSession();
     setActiveAccount(null);
     setIsPinUnlocked(false);
+    setAdminPanelOpen(false);
+    setAdminAutoUnlocked(false);
     setPaymentSession(null);
     setShowPointsDetails(false);
     setActiveModal(null);
@@ -216,23 +247,24 @@ export default function App() {
           onRegistered={(account) => {
             markOnboardingCompleted();
             setOnboardingDone(true);
+            resetAccountState(account.id);
             setActiveAccount(account);
             setIsPinUnlocked(true);
             setActiveScreen('home');
-            // Reset any leftover session state for a clean zero-start account experience
-            if (state.loggedOut) {
-              loginBack();
-            }
             showToast(
               `Welcome, ${account.name}!`,
-              `Invite Code: ${account.inviteCode}`,
+              `Starting balance ₹0.00 · Invite Code: ${account.inviteCode}`,
               'gold'
             );
           }}
-          onLoggedIn={(account) => {
+          onLoggedIn={(account, isAdmin) => {
             setActiveAccount(account);
             setIsPinUnlocked(false); // Require 4-digit PIN after Login
-            showToast('Password Verified', 'Enter your 4-digit Security PIN.', 'blue');
+            showToast(
+              isAdmin ? 'Admin Password Verified' : 'Password Verified',
+              'Enter your 4-digit Security PIN.',
+              isAdmin ? 'gold' : 'blue'
+            );
           }}
         />
       </MotionConfig>
@@ -251,7 +283,14 @@ export default function App() {
             if (state.loggedOut) {
               loginBack();
             }
-            showToast('Unlocked', `Welcome back, ${activeAccount.name}`, 'gold');
+            if (activeAccount.id === ADMIN_ACCOUNT_ID) {
+              recordHiddenAdminLogin();
+              setAdminAutoUnlocked(true);
+              setAdminPanelOpen(true);
+              showToast('Admin Console Unlocked', 'Signed in directly to Admin Panel.', 'gold');
+            } else {
+              showToast('Unlocked', `Welcome back, ${activeAccount.name}`, 'gold');
+            }
           }}
           onSwitchAccount={handleFullLogout}
         />
@@ -360,7 +399,9 @@ export default function App() {
                     }
                     onCancelOrder={handleCancelOrder}
                     onLockOrder={handleLockOrder}
-                    onSubmitScreenshot={handleSubmitScreenshot}
+                    onVerifyStart={handleVerifyStart}
+                    onVerifyComplete={handleVerifyComplete}
+                    onGoHome={() => handleNavigate('home')}
                     onOpenSupport={() => setActiveModal('online_service')}
                     onToast={showToast}
                   />
@@ -423,6 +464,10 @@ export default function App() {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     onOpenModal={setActiveModal}
+                    onOpenAdmin={() => {
+                      setAdminAutoUnlocked(activeAccount.id === ADMIN_ACCOUNT_ID);
+                      setAdminPanelOpen(true);
+                    }}
                     onToast={showToast}
                   />
                 )}
@@ -448,13 +493,32 @@ export default function App() {
         <Overlays
           activeModal={activeModal}
           state={state}
+          userProfile={userProfile}
           onClose={() => setActiveModal(null)}
           onOpenModal={setActiveModal}
+          onOpenAdmin={() => {
+            setAdminAutoUnlocked(activeAccount.id === ADMIN_ACCOUNT_ID);
+            setAdminPanelOpen(true);
+          }}
           onBindWallet={bindWallet}
           onBindTelegram={bindTelegram}
           onResetPassword={handleResetPassword}
           onLockApp={handleLockApp}
           onLogout={handleFullLogout}
+          onToast={showToast}
+        />
+        {/* Protected Admin Panel Modal */}
+        <AdminPanelModal
+          open={adminPanelOpen}
+          initialUnlocked={adminAutoUnlocked}
+          onClose={() => {
+            setAdminPanelOpen(false);
+            setAdminAutoUnlocked(false);
+          }}
+          activeUserId={activeAccount?.id}
+          activeUserBalance={state.balance}
+          onOrderDecision={applyAdminOrderDecision}
+          onUserBalanceAdjusted={syncExternalBalanceUpdate}
           onToast={showToast}
         />
         {/* First-Time Welcome Offer Modal (₹1,000 -> ₹201 income, strictly one-time) */}

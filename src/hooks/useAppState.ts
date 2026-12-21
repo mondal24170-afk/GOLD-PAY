@@ -13,6 +13,7 @@ import {
   ZERO_TEAM_TIERS,
 } from '../data/mockData';
 import {
+  AdminOrderRequest,
   AppState,
   DailyArchiveEntry,
   EarnOrder,
@@ -21,8 +22,11 @@ import {
   TaskItem,
   ToastMessage,
 } from '../types';
+import { pushAdminOrderRequest, recordUsedUtr } from '../utils/adminLedger';
 
-const STORAGE_KEY = 'goldpay_3d_zero_state_v3';
+const LEGACY_STORAGE_KEY = 'goldpay_3d_zero_state_v3';
+const getStorageKey = (accountId?: string) =>
+  accountId ? `goldpay_3d_zero_state_v4_${accountId}` : LEGACY_STORAGE_KEY;
 
 const createZeroState = (dateKey = getTodayDateKey()): AppState => ({
   lastResetDate: dateKey,
@@ -160,9 +164,9 @@ const migrateTasks = (saved?: TaskItem[]): TaskItem[] => {
   });
 };
 
-const loadState = (): AppState => {
+const loadState = (storageKey: string): AppState => {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return createZeroState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const defaults = createZeroState(parsed.lastResetDate || getTodayDateKey());
@@ -229,17 +233,27 @@ export const getBoostStats = (state: AppState) => {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function useAppState() {
-  const [state, setState] = useState<AppState>(() => loadState());
+export function useAppState(accountId?: string) {
+  const storageKey = getStorageKey(accountId);
+  const [state, setState] = useState<AppState>(() => loadState(storageKey));
+  const [loadedKey, setLoadedKey] = useState<string>(storageKey);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  // Reload isolated per-account state whenever the logged-in account changes
   useEffect(() => {
+    if (loadedKey === storageKey) return;
+    setState(loadState(storageKey));
+    setLoadedKey(storageKey);
+  }, [loadedKey, storageKey]);
+
+  useEffect(() => {
+    if (loadedKey !== storageKey) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
       // Ignore storage quota errors
     }
-  }, [state]);
+  }, [loadedKey, state, storageKey]);
 
   const showToast = useCallback(
     (title: string, detail?: string, tone: ToastMessage['tone'] = 'gold') => {
@@ -290,10 +304,15 @@ export function useAppState() {
     (
       order: EarnOrder,
       meta?: {
-        status?: 'Completed' | 'System Check' | 'Locked';
+        status?: 'Completed' | 'System Check' | 'Pending' | 'Locked';
         orderCode?: string;
         utr?: string;
         methodName?: string;
+        userMeta?: {
+          userId: string;
+          userName: string;
+          userMobile: string;
+        };
       }
     ) => {
       const { reward, finalAmount } = getOrderRewardDetails(order);
@@ -302,6 +321,25 @@ export function useAppState() {
       const isLocked = status === 'Locked';
       const isSell = order.tab === 'sell';
       let grantedBonusBoost = false;
+
+      if (!isLocked && meta?.orderCode && meta?.userMeta) {
+        pushAdminOrderRequest({
+          id: `adm-ord-${Date.now()}`,
+          orderCode: meta.orderCode,
+          userId: meta.userMeta.userId,
+          userName: meta.userMeta.userName,
+          userMobile: meta.userMeta.userMobile,
+          tab: order.tab,
+          level: order.level,
+          amount: order.amount,
+          reward,
+          finalAmount,
+          utr: meta.utr,
+          methodName: meta.methodName,
+          timestamp,
+          status: 'Pending',
+        });
+      }
 
       setState((prev) => {
         const rolled = applyDailyRolloverAndExpiry(prev);
@@ -429,6 +467,141 @@ export function useAppState() {
     },
     [showToast]
   );
+
+  const completeVerifiedOrder = useCallback(
+    (
+      order: EarnOrder,
+      meta: {
+        orderCode: string;
+        utr: string;
+        methodName?: string;
+        receiverName: string;
+        userMeta?: {
+          userId: string;
+          userName: string;
+          userMobile: string;
+        };
+      }
+    ) => {
+      const { reward, finalAmount } = getOrderRewardDetails(order);
+      const { timestamp, dateKey } = formatLedgerTimestamp();
+      const isSell = order.tab === 'sell';
+      const cleanUtr = meta.utr.replace(/\D/g, '');
+      const totalCredit = round2(order.amount + reward);
+      let grantedBonusBoost = false;
+
+      // Record UTR globally so it can never be reused
+      recordUsedUtr(cleanUtr, meta.orderCode);
+
+      // Log verified transaction inside the Admin Panel ledger
+      pushAdminOrderRequest({
+        id: `adm-ord-${Date.now()}`,
+        orderCode: meta.orderCode,
+        userId: meta.userMeta?.userId ?? accountId ?? 'guest',
+        userName: meta.userMeta?.userName ?? 'User',
+        userMobile: meta.userMeta?.userMobile ?? 'N/A',
+        tab: order.tab,
+        level: order.level,
+        amount: order.amount,
+        reward,
+        finalAmount,
+        utr: cleanUtr,
+        methodName: meta.methodName,
+        timestamp,
+        status: 'Approved',
+      });
+
+      setState((prev) => {
+        const rolled = applyDailyRolloverAndExpiry(prev);
+        const nextBuyAmount = isSell ? rolled.buyAmount : round2(rolled.buyAmount + order.amount);
+        const nextSellToday = !isSell ? rolled.sellToday : round2(rolled.sellToday + order.amount);
+
+        const qualifiesForBonus =
+          !rolled.bonusBoostEarnedToday &&
+          (order.amount > BOOST_BONUS_THRESHOLD ||
+            nextBuyAmount + nextSellToday > BOOST_BONUS_THRESHOLD);
+
+        if (qualifiesForBonus) {
+          grantedBonusBoost = true;
+        }
+
+        const ledgerEntry: PointsLedgerEntry = {
+          id: generateLedgerId(order.isFirstTimeOffer ? 'WO' : 'PS'),
+          timestamp,
+          dateKey,
+          type: order.isFirstTimeOffer
+            ? 'Verified First-Time Offer'
+            : `${order.tab.toUpperCase()} Payment Success`,
+          detail: `₹${formatINR(order.amount)} + ₹${formatINR(reward)} reward · ${meta.receiverName} · UTR ${cleanUtr}`,
+          amount: totalCredit,
+          direction: 'credit',
+        };
+
+        return {
+          ...rolled,
+          balance: round2(rolled.balance + totalCredit),
+          buyQuantity: isSell ? rolled.buyQuantity : rolled.buyQuantity + 1,
+          buyAmount: nextBuyAmount,
+          sellToday: nextSellToday,
+          sellCount: !isSell ? rolled.sellCount : rolled.sellCount + 1,
+          totalRevenue: round2(rolled.totalRevenue + reward),
+          milestoneOrdersCompleted: rolled.milestoneOrdersCompleted + 1,
+          firstTimeOfferUsed: order.isFirstTimeOffer ? true : rolled.firstTimeOfferUsed,
+          hasPlacedQualifyingOrder: order.amount >= 100 ? true : rolled.hasPlacedQualifyingOrder,
+          bonusBoostEarnedToday: qualifiesForBonus ? true : rolled.bonusBoostEarnedToday,
+          orderHistory: [
+            {
+              id: `ord-${Date.now()}`,
+              tab: order.tab,
+              level: order.level,
+              amount: order.amount,
+              reward,
+              finalAmount: totalCredit,
+              timestamp,
+              status: 'Payment Success',
+              orderCode: meta.orderCode,
+              utr: cleanUtr,
+              methodName: meta.methodName,
+            },
+            ...rolled.orderHistory.slice(0, 49),
+          ],
+          pointsLedger: [ledgerEntry, ...rolled.pointsLedger.slice(0, 99)],
+          lastUpdatedAt: timestamp,
+        };
+      });
+
+      showToast(
+        'Payment Success!',
+        `+₹${formatINR(totalCredit)} (₹${formatINR(order.amount, 0)} + ₹${formatINR(reward)} reward) credited`,
+        'gold'
+      );
+
+      if (grantedBonusBoost) {
+        window.setTimeout(() => {
+          showToast(
+            '+1 Bonus Sell Faster Boost Unlocked!',
+            'You crossed ₹3,000+ in orders today.',
+            'gold'
+          );
+        }, 450);
+      }
+
+      return { reward, totalCredit };
+    },
+    [accountId, showToast]
+  );
+
+  const resetAccountState = useCallback((newAccountId: string) => {
+    const fresh = createZeroState();
+    const key = getStorageKey(newAccountId);
+    try {
+      window.localStorage.setItem(key, JSON.stringify(fresh));
+    } catch {
+      // Ignore storage errors
+    }
+    setLoadedKey(key);
+    setState(fresh);
+  }, []);
 
   const refreshBalance = useCallback(() => {
     setState((prev) => {
@@ -666,13 +839,13 @@ export function useAppState() {
   const logout = useCallback(() => {
     const fresh = { ...createZeroState(), loggedOut: true };
     try {
-      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(storageKey);
     } catch {
       // Ignore storage restrictions
     }
     setState(fresh);
     showToast('Signed Out', 'Active session cleared and reset.', 'crimson');
-  }, [showToast]);
+  }, [showToast, storageKey]);
 
   const loginBack = useCallback(() => {
     setState((prev) => ({
@@ -732,6 +905,86 @@ export function useAppState() {
     );
   }, [showToast, state.milestoneOrdersCompleted, state.referralMilestoneClaimed]);
 
+  const applyAdminOrderDecision = useCallback(
+    (
+      orderCode: string,
+      status: AdminOrderRequest['status'],
+      amount: number,
+      failureReason?: string
+    ) => {
+      const { timestamp, dateKey } = formatLedgerTimestamp();
+      setState((prev) => {
+        const rolled = applyDailyRolloverAndExpiry(prev);
+        const target = rolled.orderHistory.find((item) => item.orderCode === orderCode);
+        if (!target) return rolled;
+
+        const alreadyApproved =
+          target.status === 'Approved' || target.status === 'Payment Success';
+        const trimmedReason = failureReason?.trim() || 'Rejected by admin';
+
+        const nextHistory = rolled.orderHistory.map((item) =>
+          item.orderCode === orderCode
+            ? {
+                ...item,
+                status,
+                failureReason: status === 'Failed' ? trimmedReason : undefined,
+              }
+            : item
+        );
+
+        let nextBalance = rolled.balance;
+        let nextLedger = rolled.pointsLedger;
+
+        if (status === 'Approved' && !alreadyApproved) {
+          nextBalance = round2(Math.max(0, rolled.balance - amount));
+          const entry: PointsLedgerEntry = {
+            id: generateLedgerId('AP'),
+            timestamp,
+            dateKey,
+            type: 'Admin Approved / Deducted',
+            detail: `Order ${orderCode.slice(-8)} approved · ₹${formatINR(amount)} confirmed`,
+            amount,
+            direction: 'debit',
+          };
+          nextLedger = [entry, ...rolled.pointsLedger.slice(0, 99)];
+        } else if (status === 'Failed' && target.status !== 'Failed') {
+          const entry: PointsLedgerEntry = {
+            id: generateLedgerId('FL'),
+            timestamp,
+            dateKey,
+            type: 'Order Failed',
+            detail: trimmedReason,
+            amount: 0,
+            direction: 'debit',
+          };
+          nextLedger = [entry, ...rolled.pointsLedger.slice(0, 99)];
+        }
+
+        return {
+          ...rolled,
+          balance: nextBalance,
+          orderHistory: nextHistory,
+          pointsLedger: nextLedger,
+          lastUpdatedAt: timestamp,
+        };
+      });
+    },
+    []
+  );
+
+  const syncExternalBalanceUpdate = useCallback(
+    (userId: string, newBalance: number, ledgerEntry: PointsLedgerEntry) => {
+      if (accountId !== userId) return;
+      setState((prev) => ({
+        ...prev,
+        balance: round2(newBalance),
+        pointsLedger: [ledgerEntry, ...prev.pointsLedger.filter((e) => e.id !== ledgerEntry.id).slice(0, 99)],
+        lastUpdatedAt: ledgerEntry.timestamp,
+      }));
+    },
+    [accountId]
+  );
+
   const activeTasks = state.tasks.filter((t) => !t.claimed);
   const pendingTaskCount = activeTasks.length;
 
@@ -743,6 +996,10 @@ export function useAppState() {
     showToast,
     dismissToast,
     receiveOrder,
+    completeVerifiedOrder,
+    resetAccountState,
+    applyAdminOrderDecision,
+    syncExternalBalanceUpdate,
     refreshBalance,
     recordShareInvite,
     claimTask,

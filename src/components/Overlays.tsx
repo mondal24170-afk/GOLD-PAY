@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -27,13 +27,18 @@ import {
   POLICY_COPY,
   TUTORIAL_STEPS,
 } from '../data/mockData';
-import { AppState, ModalId } from '../types';
+import { AppState, ModalId, SupportTicket } from '../types';
+import { createSupportTicket, getSupportTickets } from '../utils/adminLedger';
+import { ActiveUserProfile } from '../utils/authStorage';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface OverlaysProps {
   activeModal: ModalId;
   state: AppState;
+  userProfile?: ActiveUserProfile;
   onClose: () => void;
   onOpenModal: (modal: ModalId) => void;
+  onOpenAdmin?: () => void;
   onBindWallet: (app: string, address: string) => void;
   onBindTelegram: (handle: string) => void;
   onResetPassword: (oldPass: string, newPass: string) => Promise<boolean> | void;
@@ -66,8 +71,10 @@ const WALLET_APPS = ['UPI Vault', 'PhonePe', 'Google Pay', 'Paytm', 'USDT TRC20'
 export function Overlays({
   activeModal,
   state,
+  userProfile,
   onClose,
   onOpenModal,
+  onOpenAdmin,
   onBindWallet,
   onBindTelegram,
   onResetPassword,
@@ -82,6 +89,14 @@ export function Overlays({
   const [newPass, setNewPass] = useState('');
   const [openFaq, setOpenFaq] = useState<number>(0);
   const [supportMsg, setSupportMsg] = useState('');
+  const [userTickets, setUserTickets] = useState<SupportTicket[]>([]);
+
+  useEffect(() => {
+    if (activeModal !== 'online_service') return;
+    const all = getSupportTickets();
+    const uid = userProfile?.id;
+    setUserTickets(uid ? all.filter((t) => t.userId === uid) : all);
+  }, [activeModal, userProfile?.id]);
 
   const handleWalletSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,9 +137,15 @@ export function Overlays({
       onToast('Message Empty', 'Write a short question for support.', 'crimson');
       return;
     }
+    const ticket = createSupportTicket({
+      userId: userProfile?.id ?? 'guest',
+      userName: userProfile?.name ?? 'User',
+      userMobile: userProfile?.mobile ?? 'N/A',
+      message: supportMsg.trim(),
+    });
+    setUserTickets((prev) => [ticket, ...prev]);
     onToast('Ticket Sent', 'Support team received your inquiry.', 'blue');
     setSupportMsg('');
-    onClose();
   };
 
   const totalActiveMembers = state.teamTiers.reduce((s, t) => s + t.activeMembers, 0);
@@ -234,6 +255,22 @@ export function Overlays({
                     );
                   })}
                 </div>
+
+                <PWAInstallButton />
+
+                {onOpenAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenAdmin();
+                    }}
+                    className="glass-3d-raised flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-[#F5B942]/35 text-sm font-bold text-[#FFD372] transition-colors hover:border-[#F5B942]/60 hover:bg-[#F5B942]/12"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Admin</span>
+                  </button>
+                )}
 
                 {onLockApp && (
                   <button
@@ -373,36 +410,67 @@ export function Overlays({
                   </div>
                 ) : (
                   <div className="max-h-[44vh] space-y-2.5 overflow-y-auto pr-1">
-                    {state.orderHistory.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-white/8 bg-[#0B0D14]/80 p-3.5"
-                      >
-                        <div>
-                          <p className="font-mono-num text-sm font-bold text-white">
-                            ₹{formatINR(item.amount)} · {item.tab.toUpperCase()} {item.level}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
-                            {item.timestamp}
-                            {item.methodName ? ` · ${item.methodName}` : ''}
-                            {item.status ? ` · ${item.status}` : ''}
-                          </p>
-                          {item.utr && (
-                            <p className="font-mono-num mt-0.5 text-[10px] text-[#38BDF8]">
-                              UTR: {item.utr}
-                            </p>
+                    {state.orderHistory.map((item) => {
+                      const statusStyle =
+                        item.status === 'Approved' || item.status === 'Payment Success'
+                          ? 'border-emerald-400/45 bg-emerald-500/14 text-emerald-300'
+                          : item.status === 'Failed'
+                            ? 'border-[#EF4444]/45 bg-[#EF4444]/14 text-[#FCA5A5]'
+                            : item.status === 'Processing'
+                              ? 'border-[#38BDF8]/45 bg-[#38BDF8]/14 text-[#7DD3FC]'
+                              : item.status === 'Pending' || item.status === 'System Check'
+                                ? 'border-[#F5B942]/45 bg-[#F5B942]/14 text-[#FFD372]'
+                                : item.status === 'Locked'
+                                  ? 'border-[#EF4444]/45 bg-[#EF4444]/14 text-[#FCA5A5]'
+                                  : 'border-white/15 bg-white/8 text-slate-300';
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-white/8 bg-[#0B0D14]/80 p-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-mono-num text-sm font-bold text-white">
+                                  ₹{formatINR(item.amount)} · {item.tab.toUpperCase()} {item.level}
+                                </p>
+                                {item.status && (
+                                  <span
+                                    className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${statusStyle}`}
+                                  >
+                                    {item.status}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-slate-400">
+                                {item.timestamp}
+                                {item.methodName ? ` · ${item.methodName}` : ''}
+                              </p>
+                              {item.utr && (
+                                <p className="font-mono-num mt-0.5 text-[10px] text-[#38BDF8]">
+                                  UTR: {item.utr}
+                                </p>
+                              )}
+                            </div>
+                            <div className="text-right">
+                              <p className="font-mono-num text-xs font-bold text-[#F5B942]">
+                                +₹{formatINR(item.reward)}
+                              </p>
+                              <p className="font-mono-num text-[11px] text-[#38BDF8]">
+                                Final ₹{formatINR(item.finalAmount)}
+                              </p>
+                            </div>
+                          </div>
+
+                          {item.status === 'Failed' && item.failureReason && (
+                            <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3 py-2 text-xs text-[#FCA5A5]">
+                              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              <span>Reason: {item.failureReason}</span>
+                            </div>
                           )}
                         </div>
-                        <div className="text-right">
-                          <p className="font-mono-num text-xs font-bold text-[#F5B942]">
-                            +₹{formatINR(item.reward)}
-                          </p>
-                          <p className="font-mono-num text-[11px] text-[#38BDF8]">
-                            Final ₹{formatINR(item.finalAmount)}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -566,36 +634,78 @@ export function Overlays({
 
             {/* ONLINE SERVICE */}
             {activeModal === 'online_service' && (
-              <form onSubmit={handleSupportSubmit} className="space-y-4">
-                <div className="flex items-center gap-3 rounded-2xl border border-[#38BDF8]/30 bg-[#38BDF8]/12 p-4">
-                  <Headphones className="h-6 w-6 shrink-0 text-[#38BDF8]" />
-                  <div>
-                    <p className="text-sm font-bold text-white">24/7 Support Desk</p>
-                    <p className="text-xs text-slate-300">
-                      Provide your Order ID and UTR for quick assistance
-                    </p>
+              <div className="space-y-4">
+                <form onSubmit={handleSupportSubmit} className="space-y-4">
+                  <div className="flex items-center gap-3 rounded-2xl border border-[#38BDF8]/30 bg-[#38BDF8]/12 p-4">
+                    <Headphones className="h-6 w-6 shrink-0 text-[#38BDF8]" />
+                    <div>
+                      <p className="text-sm font-bold text-white">24/7 Support Desk</p>
+                      <p className="text-xs text-slate-300">
+                        Provide your Order ID and UTR for quick assistance
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <label htmlFor="support-msg" className="text-xs font-semibold text-slate-300">
-                    How can we help?
-                  </label>
-                  <textarea
-                    id="support-msg"
-                    rows={3}
-                    placeholder="Ask about order rewards, locked UTR, or team rebates..."
-                    value={supportMsg}
-                    onChange={(e) => setSupportMsg(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-white/12 bg-[#0B0D14] p-3.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-[#38BDF8]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="btn-blue-3d flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-bold"
-                >
-                  Send Message
-                </button>
-              </form>
+                  <div>
+                    <label htmlFor="support-msg" className="text-xs font-semibold text-slate-300">
+                      How can we help?
+                    </label>
+                    <textarea
+                      id="support-msg"
+                      rows={3}
+                      placeholder="Ask about order rewards, locked UTR, or team rebates..."
+                      value={supportMsg}
+                      onChange={(e) => setSupportMsg(e.target.value)}
+                      className="mt-2 w-full rounded-2xl border border-white/12 bg-[#0B0D14] p-3.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-[#38BDF8]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn-blue-3d flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-bold"
+                  >
+                    Send Message
+                  </button>
+                </form>
+
+                {userTickets.length > 0 && (
+                  <div className="space-y-2.5 border-t border-white/8 pt-4">
+                    <p className="text-xs font-semibold text-[#F5B942]">
+                      Your Support Tickets ({userTickets.length})
+                    </p>
+                    <div className="max-h-[30vh] space-y-2.5 overflow-y-auto pr-1">
+                      {userTickets.map((ticket) => {
+                        const badgeClass =
+                          ticket.status === 'Resolved'
+                            ? 'border-emerald-400/45 bg-emerald-500/14 text-emerald-300'
+                            : ticket.status === 'Replied'
+                              ? 'border-[#38BDF8]/45 bg-[#38BDF8]/14 text-[#7DD3FC]'
+                              : 'border-[#F5B942]/45 bg-[#F5B942]/14 text-[#FFD372]';
+                        return (
+                          <div
+                            key={ticket.id}
+                            className="rounded-2xl border border-white/10 bg-[#0B0D14]/85 p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] text-slate-400">{ticket.createdAt}</span>
+                              <span
+                                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${badgeClass}`}
+                              >
+                                {ticket.status}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-xs text-slate-200">{ticket.message}</p>
+                            {ticket.adminReply && (
+                              <div className="mt-2 rounded-xl border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-3 py-2 text-xs text-[#7DD3FC]">
+                                <span className="font-bold text-white">Support Reply: </span>
+                                {ticket.adminReply}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
             {/* RESET PASSWORD */}

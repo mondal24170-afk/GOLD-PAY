@@ -12,6 +12,7 @@ import {
   Megaphone,
   RefreshCw,
   Send,
+  ShieldCheck,
   WalletCards,
 } from 'lucide-react';
 import { ASSETS, formatINR, USER_PROFILE } from '../../data/mockData';
@@ -25,6 +26,7 @@ interface MeScreenProps {
   onRefreshBalance: () => void;
   onOpenPointsDetails: () => void;
   onOpenModal: (modal: ModalId) => void;
+  onOpenAdmin?: () => void;
   onToast: (title: string, detail?: string, tone?: 'gold' | 'blue' | 'crimson') => void;
 }
 
@@ -34,6 +36,7 @@ export function MeScreen({
   onRefreshBalance,
   onOpenPointsDetails,
   onOpenModal,
+  onOpenAdmin,
   onToast,
 }: MeScreenProps) {
   const [copiedUid, setCopiedUid] = useState(false);
@@ -141,18 +144,31 @@ export function MeScreen({
                 MOBILE: {displayMobile}
               </p>
 
-              <button
-                type="button"
-                onClick={handleCopyUid}
-                className="glass-3d-raised inline-flex min-h-[34px] items-center gap-2 rounded-full border border-white/12 px-3 py-1 text-xs font-semibold text-slate-200 transition-colors hover:border-[#38BDF8]/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
-              >
-                <span className="font-mono-num">UID: {displayUid}</span>
-                {copiedUid ? (
-                  <Check className="h-3.5 w-3.5 text-[#38BDF8]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 text-[#F5B942]" />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyUid}
+                  className="glass-3d-raised inline-flex min-h-[34px] items-center gap-2 rounded-full border border-white/12 px-3 py-1 text-xs font-semibold text-slate-200 transition-colors hover:border-[#38BDF8]/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+                >
+                  <span className="font-mono-num">UID: {displayUid}</span>
+                  {copiedUid ? (
+                    <Check className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 text-[#F5B942]" />
+                  )}
+                </button>
+
+                {onOpenAdmin && (
+                  <button
+                    type="button"
+                    onClick={onOpenAdmin}
+                    className="glass-3d-raised inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#F5B942]/35 bg-[#F5B942]/10 px-3 py-1 text-xs font-bold text-[#FFD372] transition-colors hover:border-[#F5B942]/65 hover:bg-[#F5B942]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B942]"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Admin</span>
+                  </button>
                 )}
-              </button>
+              </div>
             </div>
           </TiltCard3D>
         </div>
