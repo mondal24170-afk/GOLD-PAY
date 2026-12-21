@@ -91,11 +91,15 @@ export const formatLedgerTimestamp = (date = new Date()): { timestamp: string; d
   return { timestamp: `${dateKey} ${hh}:${mm}`, dateKey };
 };
 
+export const APP_DOWNLOAD_URL =
+  'https://github.com/mondal24170-afk/GOLD-PAY/releases/download/v1.0/GOLD.PAY.apk';
+export const DEFAULT_INVITE_CODE = 'GP3D-GOLD99';
+
 export const USER_PROFILE = {
   maskedMobile: '91****3643',
   uid: '2yd2aAoc8',
-  referralCode: 'GP3D-2YD2AA',
-  referralLink: 'https://goldpay3d.app/i/GP3D-2YD2AA',
+  referralCode: DEFAULT_INVITE_CODE,
+  referralLink: APP_DOWNLOAD_URL,
 } as const;
 
 export const EARN_ORDERS: EarnOrder[] = [

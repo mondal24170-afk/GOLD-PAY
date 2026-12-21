@@ -1,3 +1,4 @@
+import { APP_DOWNLOAD_URL, DEFAULT_INVITE_CODE } from '../data/mockData';
 import { ReferralRecord } from '../types';
 
 export interface RegisteredAccount {
@@ -54,7 +55,7 @@ export const buildAdminAccount = (): RegisteredAccount => ({
   passwordHash: ADMIN_PW_HASH,
   pinSalt: ADMIN_PIN_SALT,
   pinHash: ADMIN_PIN_HASH,
-  inviteCode: 'GP3D-ADMIN1',
+  inviteCode: DEFAULT_INVITE_CODE,
   createdAt: 'Built-in',
 });
 
@@ -105,12 +106,7 @@ export const maskMobileNumber = (mobile: string): string => {
   return `${clean.slice(0, 2)}****${clean.slice(-4)}`;
 };
 
-export const buildReferralLink = (inviteCode: string): string => {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}/?ref=${encodeURIComponent(inviteCode)}`;
-  }
-  return `https://goldpay3d.app/?ref=${encodeURIComponent(inviteCode)}`;
-};
+export const buildReferralLink = (_inviteCode?: string): string => APP_DOWNLOAD_URL;
 
 export const toActiveUserProfile = (account: RegisteredAccount): ActiveUserProfile => ({
   id: account.id,

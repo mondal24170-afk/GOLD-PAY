@@ -13,7 +13,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { formatINR, USER_PROFILE } from '../../data/mockData';
+import { APP_DOWNLOAD_URL, DEFAULT_INVITE_CODE, formatINR } from '../../data/mockData';
 import { AppState } from '../../types';
 import { ActiveUserProfile, getReferralsForInviteCode } from '../../utils/authStorage';
 import { buildGoldPayShareMessage, SharePosterModal } from '../SharePosterModal';
@@ -48,8 +48,8 @@ export function InviteScreen({
   const [posterOpen, setPosterOpen] = useState(false);
   const [referralsOpen, setReferralsOpen] = useState(false);
 
-  const displayCode = userProfile?.referralCode ?? USER_PROFILE.referralCode;
-  const displayLink = userProfile?.referralLink ?? USER_PROFILE.referralLink;
+  const displayCode = userProfile?.referralCode ?? DEFAULT_INVITE_CODE;
+  const displayLink = userProfile?.referralLink || APP_DOWNLOAD_URL;
   const trackedReferrals = getReferralsForInviteCode(displayCode);
   const mergedReferrals = [...trackedReferrals, ...state.referrals].filter(
     (item, idx, arr) => arr.findIndex((other) => other.id === item.id) === idx
@@ -319,7 +319,7 @@ export function InviteScreen({
       {/* Invite Link Box + More ways */}
       <div className="glass-3d-card space-y-3 rounded-[24px] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-bold text-white">Invite Link</h2>
+          <h2 className="font-display text-sm font-bold text-white">App Download Link (APK)</h2>
           <button
             type="button"
             onClick={() => handleCopy(displayCode, 'code')}

@@ -2,31 +2,32 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Copy, Download, Share2, Sparkles, X } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { ASSETS, formatINR, USER_PROFILE } from '../data/mockData';
+import { APP_DOWNLOAD_URL, ASSETS, DEFAULT_INVITE_CODE, formatINR, USER_PROFILE } from '../data/mockData';
 import { ActiveUserProfile } from '../utils/authStorage';
 
 export const buildGoldPayShareMessage = (
   totalRevenue?: number,
   profile?: Pick<ActiveUserProfile, 'referralCode' | 'referralLink'>
 ): string => {
-  const code = profile?.referralCode ?? USER_PROFILE.referralCode;
-  const link = profile?.referralLink ?? USER_PROFILE.referralLink;
+  const code = profile?.referralCode ?? DEFAULT_INVITE_CODE;
+  const link = profile?.referralLink || APP_DOWNLOAD_URL;
   const profitLine =
     typeof totalRevenue === 'number' && totalRevenue > 0
-      ? `\nMy live earnings today: +₹${formatINR(totalRevenue)}\n`
+      ? `My live earnings today: +₹${formatINR(totalRevenue)}`
       : '';
 
   return [
     'GOLD PAY — Dream Team',
-    `Join using my invite code: ${code}`,
-    `App Link: ${link}`,
-    profitLine.trimEnd(),
+    `Invite Code: ${code}`,
+    `Download App: ${link}`,
+    profitLine,
     '',
     'How to get started:',
-    '1. Open the app link and register with my invite code.',
-    '2. Complete Buy/Sell orders safely inside the Earn tab.',
-    '3. Track live rewards and rebates inside Points Details.',
-    '4. Complete 20 tasks/orders to unlock the ₹401 referral bonus!',
+    '1. Download and install GOLD.PAY.apk from the link above.',
+    `2. Register using Invite Code: ${code}`,
+    '3. Complete Buy/Sell orders safely inside the Earn tab.',
+    '4. Track live rewards and rebates inside Points Details.',
+    '5. Complete 20 tasks/orders to unlock the ₹401 referral bonus!',
   ]
     .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
     .join('\n');
@@ -54,8 +55,8 @@ export function SharePosterModal({
   const [copiedCode, setCopiedCode] = useState(false);
 
   const displayMobile = userProfile?.maskedMobile ?? USER_PROFILE.maskedMobile;
-  const displayCode = userProfile?.referralCode ?? USER_PROFILE.referralCode;
-  const displayLink = userProfile?.referralLink ?? USER_PROFILE.referralLink;
+  const displayCode = userProfile?.referralCode ?? DEFAULT_INVITE_CODE;
+  const displayLink = userProfile?.referralLink || APP_DOWNLOAD_URL;
 
   // Safe body scroll lock while modal is open
   useEffect(() => {
@@ -224,8 +225,8 @@ export function SharePosterModal({
     ctx.fillText(displayCode, width / 2, 928);
 
     ctx.fillStyle = '#7DD3FC';
-    ctx.font = '500 20px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(displayLink, width / 2, 964);
+    ctx.font = '500 13px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(displayLink, width / 2, 964, width - 120);
 
     return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   };
