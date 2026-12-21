@@ -9,6 +9,8 @@ interface ViewReferralsModalProps {
   open: boolean;
   onClose: () => void;
   referrals: ReferralRecord[];
+  inviteCode?: string;
+  inviteLink?: string;
   onCopyInvite: () => void;
   onToast: (title: string, detail?: string, tone?: 'gold' | 'blue' | 'crimson') => void;
 }
@@ -17,10 +19,14 @@ export function ViewReferralsModal({
   open,
   onClose,
   referrals,
+  inviteCode,
+  inviteLink,
   onCopyInvite,
   onToast,
 }: ViewReferralsModalProps) {
   const [copied, setCopied] = useState(false);
+  const displayCode = inviteCode ?? USER_PROFILE.referralCode;
+  const displayLink = inviteLink ?? USER_PROFILE.referralLink;
 
   useEffect(() => {
     if (!open) return;
@@ -35,13 +41,13 @@ export function ViewReferralsModal({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(USER_PROFILE.referralLink);
+      await navigator.clipboard.writeText(displayLink);
     } catch {
       // Ignore iframe clipboard restrictions
     }
     setCopied(true);
     onCopyInvite();
-    onToast('Invite Link Copied', USER_PROFILE.referralLink, 'gold');
+    onToast('Invite Link Copied', displayLink, 'gold');
     window.setTimeout(() => setCopied(false), 1800);
   };
 
@@ -168,7 +174,7 @@ export function ViewReferralsModal({
                 className="btn-gold-3d flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold"
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                <span>{copied ? 'Invite Link Copied' : `Copy Invite Link (${USER_PROFILE.referralCode})`}</span>
+                <span>{copied ? 'Invite Link Copied' : `Copy Invite Link (${displayCode})`}</span>
               </button>
             </div>
           </motion.div>

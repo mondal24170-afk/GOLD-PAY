@@ -8,6 +8,7 @@ import {
   FileText,
   Headphones,
   KeyRound,
+  Lock,
   LogOut,
   Megaphone,
   Play,
@@ -35,7 +36,8 @@ interface OverlaysProps {
   onOpenModal: (modal: ModalId) => void;
   onBindWallet: (app: string, address: string) => void;
   onBindTelegram: (handle: string) => void;
-  onResetPassword: () => void;
+  onResetPassword: (oldPass: string, newPass: string) => Promise<boolean> | void;
+  onLockApp?: () => void;
   onLogout: () => void;
   onToast: (title: string, detail?: string, tone?: 'gold' | 'blue' | 'crimson') => void;
 }
@@ -69,6 +71,7 @@ export function Overlays({
   onBindWallet,
   onBindTelegram,
   onResetPassword,
+  onLockApp,
   onLogout,
   onToast,
 }: OverlaysProps) {
@@ -100,13 +103,14 @@ export function Overlays({
     onClose();
   };
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPass.trim().length < 6) {
       onToast('Password Too Short', 'Enter at least 6 characters for the new password.', 'crimson');
       return;
     }
-    onResetPassword();
+    const result = await onResetPassword(oldPass, newPass);
+    if (result === false) return;
     setOldPass('');
     setNewPass('');
     onClose();
@@ -230,6 +234,20 @@ export function Overlays({
                     );
                   })}
                 </div>
+
+                {onLockApp && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onLockApp();
+                    }}
+                    className="btn-gold-3d flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold"
+                  >
+                    <Lock className="h-4 w-4" />
+                    <span>Lock App</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -708,7 +726,7 @@ export function Overlays({
             {activeModal === 'logout' && (
               <div className="space-y-4">
                 <p className="text-sm text-slate-300">
-                  Sign out and clear your active session? All local stats will reset cleanly to ₹0.00.
+                  Sign out of your active session? You can log back in anytime with your registered mobile number and password.
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <button

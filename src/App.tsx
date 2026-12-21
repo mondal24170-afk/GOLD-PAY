@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { Settings } from 'lucide-react';
+import { AuthScreen } from './components/auth/AuthScreen';
+import { OnboardingScreen } from './components/auth/OnboardingScreen';
+import { PinLockScreen } from './components/auth/PinLockScreen';
 import { BottomNav } from './components/BottomNav';
 import { FirstTimeOfferModal } from './components/FirstTimeOfferModal';
 import { Overlays } from './components/Overlays';
@@ -24,13 +27,34 @@ import {
 } from './data/mockData';
 import { isFirstTimeOfferEligible, useAppState } from './hooks/useAppState';
 import { EarnOrder, ModalId, PaymentMethod, PaymentSession, ScreenId } from './types';
+import {
+  clearStoredSession,
+  getActiveAccountFromSession,
+  isOnboardingCompleted,
+  markOnboardingCompleted,
+  RegisteredAccount,
+  toActiveUserProfile,
+  updateAccountPassword,
+} from './utils/authStorage';
 
 export default function App() {
+  const [onboardingDone, setOnboardingDone] = useState<boolean>(() => isOnboardingCompleted());
+  const [activeAccount, setActiveAccount] = useState<RegisteredAccount | null>(() =>
+    getActiveAccountFromSession()
+  );
+  // Always require 4-digit PIN when reopening/refreshing with an active session
+  const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(false);
+
   const [activeScreen, setActiveScreen] = useState<ScreenId>('home');
   const [activeModal, setActiveModal] = useState<ModalId>(null);
   const [paymentSession, setPaymentSession] = useState<PaymentSession | null>(null);
   const [showPointsDetails, setShowPointsDetails] = useState(false);
   const [firstTimeOfferOpen, setFirstTimeOfferOpen] = useState(false);
+
+  const userProfile = useMemo(
+    () => (activeAccount ? toActiveUserProfile(activeAccount) : undefined),
+    [activeAccount]
+  );
 
   const {
     state,
@@ -134,44 +158,103 @@ export default function App() {
     });
   };
 
-  if (state.loggedOut) {
+  const handleLockApp = () => {
+    setActiveModal(null);
+    setPaymentSession(null);
+    setShowPointsDetails(false);
+    setIsPinUnlocked(false);
+    showToast('App Locked', 'Enter your 4-digit PIN to resume.', 'gold');
+  };
+
+  const handleFullLogout = () => {
+    clearStoredSession();
+    setActiveAccount(null);
+    setIsPinUnlocked(false);
+    setPaymentSession(null);
+    setShowPointsDetails(false);
+    setActiveModal(null);
+    setActiveScreen('home');
+    showToast('Signed Out', 'Log in with your registered mobile and password.', 'crimson');
+  };
+
+  const handleResetPassword = async (oldPass: string, newPass: string): Promise<boolean> => {
+    if (!activeAccount) {
+      resetPasswordDemo();
+      return true;
+    }
+    const res = await updateAccountPassword(activeAccount.id, oldPass, newPass);
+    if (!res.ok) {
+      showToast('Password Update Failed', res.error, 'crimson');
+      return false;
+    }
+    setActiveAccount(res.account);
+    showToast('Password Updated', 'Your local account password has been updated.', 'blue');
+    return true;
+  };
+
+  // Gate 1: First-open 3D Onboarding Slides
+  if (!onboardingDone && !activeAccount) {
     return (
       <MotionConfig reducedMotion="user">
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#0B0D14] px-5 text-white">
-          <ToastHost toasts={toasts} onDismiss={dismissToast} />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="glass-3d-card w-full max-w-sm rounded-[28px] p-6 text-center"
-          >
-            <div className="mx-auto h-20 w-20 overflow-hidden rounded-full border-2 border-[#F5B942]/60 shadow-[0_0_28px_rgba(245,185,66,0.45)]">
-              <img
-                src={ASSETS.goldCoin}
-                alt="GoldPay 3D gold rupee emblem"
-                referrerPolicy="no-referrer"
-                className="h-full w-full scale-110 object-cover"
-              />
-            </div>
-            <h1 className="font-display metallic-gold-text mt-4 text-2xl font-extrabold tracking-tight">
-              GoldPay 3D
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-slate-400">
-              Your session has been cleared. Start fresh anytime from ₹0.00.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setPaymentSession(null);
-                setShowPointsDetails(false);
-                setActiveScreen('home');
-                loginBack();
-              }}
-              className="btn-gold-3d mt-6 flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-bold"
-            >
-              Start Session
-            </button>
-          </motion.div>
-        </div>
+        <ToastHost toasts={toasts} onDismiss={dismissToast} />
+        <OnboardingScreen
+          onComplete={() => {
+            markOnboardingCompleted();
+            setOnboardingDone(true);
+          }}
+        />
+      </MotionConfig>
+    );
+  }
+
+  // Gate 2: Register & Login Auth Screen (zero fake pre-registered users)
+  if (!activeAccount) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <ToastHost toasts={toasts} onDismiss={dismissToast} />
+        <AuthScreen
+          onRegistered={(account) => {
+            markOnboardingCompleted();
+            setOnboardingDone(true);
+            setActiveAccount(account);
+            setIsPinUnlocked(true);
+            setActiveScreen('home');
+            // Reset any leftover session state for a clean zero-start account experience
+            if (state.loggedOut) {
+              loginBack();
+            }
+            showToast(
+              `Welcome, ${account.name}!`,
+              `Invite Code: ${account.inviteCode}`,
+              'gold'
+            );
+          }}
+          onLoggedIn={(account) => {
+            setActiveAccount(account);
+            setIsPinUnlocked(false); // Require 4-digit PIN after Login
+            showToast('Password Verified', 'Enter your 4-digit Security PIN.', 'blue');
+          }}
+        />
+      </MotionConfig>
+    );
+  }
+
+  // Gate 3: 4-Digit Security PIN Lock Screen
+  if (!isPinUnlocked) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <ToastHost toasts={toasts} onDismiss={dismissToast} />
+        <PinLockScreen
+          account={activeAccount}
+          onUnlock={() => {
+            setIsPinUnlocked(true);
+            if (state.loggedOut) {
+              loginBack();
+            }
+            showToast('Unlocked', `Welcome back, ${activeAccount.name}`, 'gold');
+          }}
+          onSwitchAccount={handleFullLogout}
+        />
       </MotionConfig>
     );
   }
@@ -324,6 +407,7 @@ export default function App() {
                 {activeScreen === 'invite' && (
                   <InviteScreen
                     state={state}
+                    userProfile={userProfile}
                     onShareInvite={recordShareInvite}
                     onClaimReferralMilestone={claimReferralMilestone}
                     onToast={showToast}
@@ -332,6 +416,7 @@ export default function App() {
                 {activeScreen === 'me' && (
                   <MeScreen
                     state={state}
+                    userProfile={userProfile}
                     onRefreshBalance={refreshBalance}
                     onOpenPointsDetails={() => {
                       setShowPointsDetails(true);
@@ -367,8 +452,9 @@ export default function App() {
           onOpenModal={setActiveModal}
           onBindWallet={bindWallet}
           onBindTelegram={bindTelegram}
-          onResetPassword={resetPasswordDemo}
-          onLogout={logout}
+          onResetPassword={handleResetPassword}
+          onLockApp={handleLockApp}
+          onLogout={handleFullLogout}
           onToast={showToast}
         />
         {/* First-Time Welcome Offer Modal (₹1,000 -> ₹201 income, strictly one-time) */}

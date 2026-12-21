@@ -3,8 +3,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Copy, Download, Share2, Sparkles, X } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { ASSETS, formatINR, USER_PROFILE } from '../data/mockData';
+import { ActiveUserProfile } from '../utils/authStorage';
 
-export const buildGoldPayShareMessage = (totalRevenue?: number): string => {
+export const buildGoldPayShareMessage = (
+  totalRevenue?: number,
+  profile?: Pick<ActiveUserProfile, 'referralCode' | 'referralLink'>
+): string => {
+  const code = profile?.referralCode ?? USER_PROFILE.referralCode;
+  const link = profile?.referralLink ?? USER_PROFILE.referralLink;
   const profitLine =
     typeof totalRevenue === 'number' && totalRevenue > 0
       ? `\nMy live earnings today: +₹${formatINR(totalRevenue)}\n`
@@ -12,8 +18,8 @@ export const buildGoldPayShareMessage = (totalRevenue?: number): string => {
 
   return [
     'GOLD PAY — Dream Team',
-    `Join using my invite code: ${USER_PROFILE.referralCode}`,
-    `App Link: ${USER_PROFILE.referralLink}`,
+    `Join using my invite code: ${code}`,
+    `App Link: ${link}`,
     profitLine.trimEnd(),
     '',
     'How to get started:',
@@ -30,6 +36,7 @@ interface SharePosterModalProps {
   open: boolean;
   onClose: () => void;
   totalRevenue: number;
+  userProfile?: ActiveUserProfile;
   onShared: () => void;
   onToast: (title: string, detail?: string, tone?: 'gold' | 'blue' | 'crimson') => void;
 }
@@ -38,12 +45,17 @@ export function SharePosterModal({
   open,
   onClose,
   totalRevenue,
+  userProfile,
   onShared,
   onToast,
 }: SharePosterModalProps) {
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [sharing, setSharing] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+
+  const displayMobile = userProfile?.maskedMobile ?? USER_PROFILE.maskedMobile;
+  const displayCode = userProfile?.referralCode ?? USER_PROFILE.referralCode;
+  const displayLink = userProfile?.referralLink ?? USER_PROFILE.referralLink;
 
   // Safe body scroll lock while modal is open
   useEffect(() => {
@@ -57,13 +69,13 @@ export function SharePosterModal({
 
   const handleCopyCode = async () => {
     try {
-      await navigator.clipboard.writeText(USER_PROFILE.referralCode);
+      await navigator.clipboard.writeText(displayCode);
     } catch {
       // Ignore iframe clipboard restrictions
     }
     setCopiedCode(true);
     onShared();
-    onToast('Invite Code Copied', `${USER_PROFILE.referralCode} ready to share.`, 'gold');
+    onToast('Invite Code Copied', `${displayCode} ready to share.`, 'gold');
     window.setTimeout(() => setCopiedCode(false), 1800);
   };
 
@@ -172,7 +184,7 @@ export function SharePosterModal({
     // Masked mobile
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '600 24px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(USER_PROFILE.maskedMobile, width / 2, 382);
+    ctx.fillText(displayMobile, width / 2, 382);
 
     // Profit box
     drawRoundRect(92, 418, width - 184, 122, 26);
@@ -209,18 +221,21 @@ export function SharePosterModal({
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 34px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(USER_PROFILE.referralCode, width / 2, 928);
+    ctx.fillText(displayCode, width / 2, 928);
 
     ctx.fillStyle = '#7DD3FC';
     ctx.font = '500 20px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(USER_PROFILE.referralLink, width / 2, 964);
+    ctx.fillText(displayLink, width / 2, 964);
 
     return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   };
 
   const handleSharePoster = async () => {
     setSharing(true);
-    const shareText = buildGoldPayShareMessage(totalRevenue);
+    const shareText = buildGoldPayShareMessage(totalRevenue, {
+      referralCode: displayCode,
+      referralLink: displayLink,
+    });
     try {
       const blob = await renderPosterBlob();
       const canShareFiles =
@@ -361,7 +376,7 @@ export function SharePosterModal({
                     />
                   </div>
                   <p className="font-mono-num mt-2 text-xs font-semibold text-slate-300">
-                    {USER_PROFILE.maskedMobile}
+                    {displayMobile}
                   </p>
 
                   {/* Live Profit Readout */}
@@ -378,7 +393,7 @@ export function SharePosterModal({
                   <div className="mt-4 rounded-2xl bg-white p-3 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
                     <QRCodeCanvas
                       ref={qrCanvasRef}
-                      value={USER_PROFILE.referralLink}
+                      value={displayLink}
                       size={156}
                       level="M"
                       bgColor="#FFFFFF"
@@ -392,7 +407,7 @@ export function SharePosterModal({
                     <div className="min-w-0 text-left">
                       <p className="text-[10px] font-medium text-slate-400">Invite Code</p>
                       <p className="font-mono-num truncate text-sm font-bold text-[#F5B942]">
-                        {USER_PROFILE.referralCode}
+                        {displayCode}
                       </p>
                     </div>
                     <button

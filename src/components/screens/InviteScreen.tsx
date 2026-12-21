@@ -15,12 +15,14 @@ import {
 } from 'lucide-react';
 import { formatINR, USER_PROFILE } from '../../data/mockData';
 import { AppState } from '../../types';
+import { ActiveUserProfile, getReferralsForInviteCode } from '../../utils/authStorage';
 import { buildGoldPayShareMessage, SharePosterModal } from '../SharePosterModal';
 import { TiltCard3D } from '../TiltCard3D';
 import { ViewReferralsModal } from '../ViewReferralsModal';
 
 interface InviteScreenProps {
   state: AppState;
+  userProfile?: ActiveUserProfile;
   onShareInvite: () => void;
   onClaimReferralMilestone: () => void;
   onToast: (title: string, detail?: string, tone?: 'gold' | 'blue' | 'crimson') => void;
@@ -36,6 +38,7 @@ const MILESTONE_TARGET = 20;
 
 export function InviteScreen({
   state,
+  userProfile,
   onShareInvite,
   onClaimReferralMilestone,
   onToast,
@@ -44,6 +47,13 @@ export function InviteScreen({
   const [copiedCode, setCopiedCode] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
   const [referralsOpen, setReferralsOpen] = useState(false);
+
+  const displayCode = userProfile?.referralCode ?? USER_PROFILE.referralCode;
+  const displayLink = userProfile?.referralLink ?? USER_PROFILE.referralLink;
+  const trackedReferrals = getReferralsForInviteCode(displayCode);
+  const mergedReferrals = [...trackedReferrals, ...state.referrals].filter(
+    (item, idx, arr) => arr.findIndex((other) => other.id === item.id) === idx
+  );
 
   const yesterday = state.dailyArchives[0];
   const yesterdayTopUp = yesterday?.buyAmount ?? 0;
@@ -55,9 +65,12 @@ export function InviteScreen({
     state.milestoneOrdersCompleted >= MILESTONE_TARGET && !state.referralMilestoneClaimed;
   const milestonePct = Math.round((completedOrders / MILESTONE_TARGET) * 100);
 
-  const shareMessage = buildGoldPayShareMessage(state.totalRevenue);
+  const shareMessage = buildGoldPayShareMessage(state.totalRevenue, {
+    referralCode: displayCode,
+    referralLink: displayLink,
+  });
   const encodedText = encodeURIComponent(shareMessage);
-  const encodedUrl = encodeURIComponent(USER_PROFILE.referralLink);
+  const encodedUrl = encodeURIComponent(displayLink);
 
   const telegramHref = `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`;
   const facebookHref = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedText}`;
@@ -90,7 +103,7 @@ export function InviteScreen({
         await navigator.share({
           title: 'GOLD PAY — Dream Team',
           text: shareMessage,
-          url: USER_PROFILE.referralLink,
+          url: displayLink,
         });
         onShareInvite();
         onToast('Invite Shared', 'GOLD PAY invite sent successfully.', 'gold');
@@ -309,21 +322,21 @@ export function InviteScreen({
           <h2 className="font-display text-sm font-bold text-white">Invite Link</h2>
           <button
             type="button"
-            onClick={() => handleCopy(USER_PROFILE.referralCode, 'code')}
+            onClick={() => handleCopy(displayCode, 'code')}
             className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-[#F5B942]/35 bg-[#F5B942]/12 px-2.5 text-[11px] font-bold text-[#FFD372] transition-colors hover:bg-[#F5B942]/20"
           >
-            <span className="font-mono-num">{USER_PROFILE.referralCode}</span>
+            <span className="font-mono-num">{displayCode}</span>
             {copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
           </button>
         </div>
 
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0B0D14]/82 px-3.5 py-2.5">
           <p className="font-mono-num min-w-0 flex-1 truncate text-xs font-semibold text-slate-200">
-            {USER_PROFILE.referralLink}
+            {displayLink}
           </p>
           <button
             type="button"
-            onClick={() => handleCopy(USER_PROFILE.referralLink, 'link')}
+            onClick={() => handleCopy(displayLink, 'link')}
             className="btn-gold-3d inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-bold"
           >
             {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -411,7 +424,7 @@ export function InviteScreen({
             className="btn-blue-3d inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B942]"
           >
             <Users className="h-3.5 w-3.5" />
-            <span>View Referrals ({state.referrals.length})</span>
+            <span>View Referrals ({mergedReferrals.length})</span>
           </motion.button>
         </div>
 
@@ -464,6 +477,7 @@ export function InviteScreen({
         open={posterOpen}
         onClose={() => setPosterOpen(false)}
         totalRevenue={state.totalRevenue}
+        userProfile={userProfile}
         onShared={onShareInvite}
         onToast={onToast}
       />
@@ -472,7 +486,9 @@ export function InviteScreen({
       <ViewReferralsModal
         open={referralsOpen}
         onClose={() => setReferralsOpen(false)}
-        referrals={state.referrals}
+        referrals={mergedReferrals}
+        inviteCode={displayCode}
+        inviteLink={displayLink}
         onCopyInvite={onShareInvite}
         onToast={onToast}
       />

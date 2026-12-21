@@ -16,10 +16,12 @@ import {
 } from 'lucide-react';
 import { ASSETS, formatINR, USER_PROFILE } from '../../data/mockData';
 import { AppState, ModalId } from '../../types';
+import { ActiveUserProfile } from '../../utils/authStorage';
 import { TiltCard3D } from '../TiltCard3D';
 
 interface MeScreenProps {
   state: AppState;
+  userProfile?: ActiveUserProfile;
   onRefreshBalance: () => void;
   onOpenPointsDetails: () => void;
   onOpenModal: (modal: ModalId) => void;
@@ -28,6 +30,7 @@ interface MeScreenProps {
 
 export function MeScreen({
   state,
+  userProfile,
   onRefreshBalance,
   onOpenPointsDetails,
   onOpenModal,
@@ -36,14 +39,18 @@ export function MeScreen({
   const [copiedUid, setCopiedUid] = useState(false);
   const [spinning, setSpinning] = useState(false);
 
+  const displayName = userProfile?.name;
+  const displayMobile = userProfile?.maskedMobile ?? USER_PROFILE.maskedMobile;
+  const displayUid = userProfile?.uid ?? USER_PROFILE.uid;
+
   const handleCopyUid = async () => {
     try {
-      await navigator.clipboard.writeText(USER_PROFILE.uid);
+      await navigator.clipboard.writeText(displayUid);
     } catch {
       // Fallback ignored inside restricted iframes
     }
     setCopiedUid(true);
-    onToast('UID Copied', `Copied ${USER_PROFILE.uid} to clipboard`, 'gold');
+    onToast('UID Copied', `Copied ${displayUid} to clipboard`, 'gold');
     window.setTimeout(() => setCopiedUid(false), 1800);
   };
 
@@ -124,9 +131,14 @@ export function MeScreen({
               />
             </div>
 
-            <div className="min-w-0 flex-1 space-y-2">
-              <p className="font-mono-num truncate text-sm font-bold tracking-wide text-white sm:text-base">
-                MOBILE: {USER_PROFILE.maskedMobile}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              {displayName && (
+                <p className="font-display truncate text-base font-extrabold text-white">
+                  {displayName}
+                </p>
+              )}
+              <p className="font-mono-num truncate text-sm font-bold tracking-wide text-slate-200 sm:text-[15px]">
+                MOBILE: {displayMobile}
               </p>
 
               <button
@@ -134,7 +146,7 @@ export function MeScreen({
                 onClick={handleCopyUid}
                 className="glass-3d-raised inline-flex min-h-[34px] items-center gap-2 rounded-full border border-white/12 px-3 py-1 text-xs font-semibold text-slate-200 transition-colors hover:border-[#38BDF8]/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
               >
-                <span className="font-mono-num">UID: {USER_PROFILE.uid}</span>
+                <span className="font-mono-num">UID: {displayUid}</span>
                 {copiedUid ? (
                   <Check className="h-3.5 w-3.5 text-[#38BDF8]" />
                 ) : (
