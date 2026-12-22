@@ -118,8 +118,8 @@ export function EarnScreen({
               'Manage connected UPI wallets, automatic payouts & daily boost'
             ) : (
               <>
-                <span className="font-mono-num font-semibold text-[#F5B942]">₹70</span> on ₹1,000 orders ·{' '}
-                <span className="font-mono-num font-semibold text-[#F5B942]">6%</span> return on all others
+                <span className="font-mono-num font-semibold text-[#F5B942]">12%</span> commission on all orders ·{' '}
+                <span className="font-mono-num font-semibold text-[#F5B942]">₹120</span> on ₹1,000 orders
               </>
             )}
           </p>

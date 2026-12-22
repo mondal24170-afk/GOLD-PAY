@@ -18,7 +18,11 @@ interface HomeScreenProps {
   onOpenModal: (modal: ModalId) => void;
 }
 
-export function HomeScreen({ state, onNavigate, onOpenModal }: HomeScreenProps) {
+export function HomeScreen({
+  state,
+  onNavigate,
+  onOpenModal,
+}: HomeScreenProps) {
   const stats = [
     {
       label: 'Buy quantity',

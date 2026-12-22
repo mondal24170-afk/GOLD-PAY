@@ -7,6 +7,10 @@ import { OnboardingScreen } from './components/auth/OnboardingScreen';
 import { PinLockScreen } from './components/auth/PinLockScreen';
 import { BottomNav } from './components/BottomNav';
 import { FirstTimeOfferModal } from './components/FirstTimeOfferModal';
+import {
+  FraudAwarenessOverlay,
+  RedHighlightTopBanner,
+} from './components/FraudAwarenessOverlay';
 import { Overlays } from './components/Overlays';
 import { PromoCarousel3D } from './components/PromoCarousel3D';
 import { EarnScreen } from './components/screens/EarnScreen';
@@ -55,6 +59,7 @@ export default function App() {
   const [firstTimeOfferOpen, setFirstTimeOfferOpen] = useState(false);
   const [adminPanelOpen, setAdminPanelOpen] = useState(false);
   const [adminAutoUnlocked, setAdminAutoUnlocked] = useState(false);
+  const [safetyOverlayOpen, setSafetyOverlayOpen] = useState(true);
 
   const userProfile = useMemo(
     () => (activeAccount ? toActiveUserProfile(activeAccount) : undefined),
@@ -234,6 +239,10 @@ export default function App() {
             setOnboardingDone(true);
           }}
         />
+        <FraudAwarenessOverlay
+          open={safetyOverlayOpen}
+          onContinue={() => setSafetyOverlayOpen(false)}
+        />
       </MotionConfig>
     );
   }
@@ -267,6 +276,10 @@ export default function App() {
             );
           }}
         />
+        <FraudAwarenessOverlay
+          open={safetyOverlayOpen}
+          onContinue={() => setSafetyOverlayOpen(false)}
+        />
       </MotionConfig>
     );
   }
@@ -293,6 +306,10 @@ export default function App() {
             }
           }}
           onSwitchAccount={handleFullLogout}
+        />
+        <FraudAwarenessOverlay
+          open={safetyOverlayOpen}
+          onContinue={() => setSafetyOverlayOpen(false)}
         />
       </MotionConfig>
     );
@@ -348,6 +365,14 @@ export default function App() {
             isSubViewOpen ? 'pb-10' : 'pb-32'
           }`}
         >
+          {/* Top Pure-Red Highlighted Photo Banner — runs at the top once the notice is closed */}
+          {!safetyOverlayOpen && !isSubViewOpen && !activeModal && (
+            <RedHighlightTopBanner
+              onOpenNotice={() => setSafetyOverlayOpen(true)}
+              compact={activeScreen !== 'home'}
+            />
+          )}
+
           {/* Top Rotating 3D Ad/Poster Border Carousel — strictly Home & Me only */}
           {!isSubViewOpen && !activeModal && (activeScreen === 'home' || activeScreen === 'me') && (
             <PromoCarousel3D
@@ -529,6 +554,11 @@ export default function App() {
             setFirstTimeOfferOpen(false);
             handleStartOrderPayment(FIRST_TIME_OFFER_ORDER);
           }}
+        />
+        {/* Pre-App-Entry Fraud Awareness Splash Overlay */}
+        <FraudAwarenessOverlay
+          open={safetyOverlayOpen}
+          onContinue={() => setSafetyOverlayOpen(false)}
         />
       </div>
     </MotionConfig>

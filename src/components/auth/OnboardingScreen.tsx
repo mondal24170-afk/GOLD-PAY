@@ -22,9 +22,9 @@ const SLIDES = [
   {
     id: 'rewards-payouts',
     tag: 'STEP 02 · HIGH REWARDS',
-    title: '6%–7% Rewards & Fast Payout',
+    title: '12% Rewards & Fast Payout',
     subtitle:
-      'Earn flat ₹70 on ₹1,000 orders and 6% on all other amounts. Brand-new accounts unlock a one-time ₹201 first-order bonus plus a free ₹10 welcome reward.',
+      'Earn 12% commission on all orders (₹120 on ₹1,000 orders). Brand-new accounts unlock a one-time ₹201 first-order bonus plus a free ₹10 welcome reward.',
     accent: 'blue' as const,
     Icon: Sparkles,
     highlights: ['₹201 first-order welcome', '₹10 one-time free task', '10-day smart UPI wallet'],

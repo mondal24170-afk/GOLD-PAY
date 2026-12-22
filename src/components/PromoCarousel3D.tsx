@@ -80,6 +80,22 @@ export function PromoCarousel3D({
       onTouchEnd={() => setPaused(false)}
       className="relative mb-5"
     >
+      {/* Persistent Highlight Name Strip */}
+      <div className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[#F5B942]/45 bg-gradient-to-r from-[#F5B942]/16 via-[#161B29] to-[#38BDF8]/12 px-4 py-2 shadow-[0_0_24px_-8px_rgba(245,185,66,0.5)]">
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles className="h-4 w-4 shrink-0 text-[#F5B942]" />
+          <span className="rounded-md border border-[#F5B942]/45 bg-[#F5B942]/20 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-[#FFD372]">
+            HIGHLIGHT
+          </span>
+          <span className="font-display metallic-gold-text truncate text-sm font-extrabold tracking-wide sm:text-base">
+            Kalicharan Datt
+          </span>
+        </div>
+        <span className="font-mono-num shrink-0 rounded-full border border-[#38BDF8]/40 bg-[#38BDF8]/14 px-2.5 py-0.5 text-[10px] font-bold text-[#7DD3FC]">
+          12% Commission
+        </span>
+      </div>
+
       {/* Glowing 3D gradient border wrapper */}
       <div
         className={`relative rounded-[24px] bg-gradient-to-r p-[1.5px] transition-shadow duration-500 ${style.border} ${style.glow}`}

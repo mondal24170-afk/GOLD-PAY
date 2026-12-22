@@ -8,24 +8,19 @@ export const ASSETS = {
   profileAvatar: '/src/assets/images/profile_avatar_3d_1797773291607.jpg',
 } as const;
 
-export const RETURN_RATE = 0.06;
+export const RETURN_RATE = 0.12;
 
 /**
  * Computes order reward:
- * - Strict ₹70 flat reward for ₹1,000 orders (7%)
- * - Standard 6% return on all other order amounts
+ * - Standard 12% commission on all order amounts (e.g. ₹120 on ₹1,000)
  */
 export const calculateReturn = (amount: number) => {
-  const reward =
-    Math.abs(amount - 1000) < 0.001
-      ? 70
-      : Math.round(amount * RETURN_RATE * 100) / 100;
+  const reward = Math.round(amount * RETURN_RATE * 100) / 100;
   const finalAmount = Math.round((amount + reward) * 100) / 100;
   return { reward, finalAmount };
 };
 
-export const getRewardRateLabel = (amount: number): string =>
-  Math.abs(amount - 1000) < 0.001 ? '7%' : '6%';
+export const getRewardRateLabel = (_amount: number): string => '12%';
 
 export const FIRST_TIME_OFFER_ID = 'first-time-welcome-1000';
 export const FIRST_TIME_OFFER_REWARD = 201;
@@ -183,7 +178,7 @@ export const ZERO_TEAM_TIERS: TeamTier[] = [
 export const FAQ_ITEMS = [
   {
     q: 'How are order rewards calculated?',
-    a: 'Orders of ₹1,000.00 earn a flat ₹70.00 reward (7%). All other Buy and Sell orders calculate a 6% reward automatically.',
+    a: 'All Buy and Sell orders calculate a 12% commission automatically (for example, ₹120.00 reward on a ₹1,000.00 order).',
   },
   {
     q: 'When do daily stats reset?',
@@ -227,7 +222,7 @@ export const POLICY_COPY = {
     title: 'Return Policy',
     body: [
       'GoldPay 3D operates strictly as an interactive educational simulation running locally in your browser via localStorage.',
-      'All order reward figures (₹70 flat on ₹1,000 orders and 6% on other order values) represent simulated digital reward points with no real-world monetary value.',
+      'All order reward figures (12% commission on order values, e.g. ₹120 on ₹1,000) represent simulated digital reward points with no real-world monetary value.',
       'Reward credits post to your local Points Details ledger immediately upon submitting simulated proof and reset cleanly during each 24-hour rollover cycle.',
     ],
   },
@@ -372,6 +367,13 @@ export interface PromoSlide {
 
 export const PROMO_SLIDES: PromoSlide[] = [
   {
+    id: 'highlight-kalicharan',
+    tag: 'HIGHLIGHT',
+    title: 'Kalicharan Datt',
+    subtitle: '12% Commission · Official Featured Highlight',
+    accent: 'gold',
+  },
+  {
     id: 'first-time-201',
     tag: '1ST ORDER ONLY',
     title: 'First-Time Offer: ₹1,000 → ₹201',
@@ -381,8 +383,8 @@ export const PROMO_SLIDES: PromoSlide[] = [
   {
     id: 'p1',
     tag: 'HOT RATE',
-    title: '7% Commission app',
-    subtitle: 'Flat ₹70 reward credited on every ₹1,000 order',
+    title: '12% Commission app',
+    subtitle: '₹120 reward credited on every ₹1,000 order (12% return)',
     accent: 'gold',
   },
   {
